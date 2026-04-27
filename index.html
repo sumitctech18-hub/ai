@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Companion for Elderly</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(135deg, #0F172A 0%, #1B2A4A 50%, #0D3347 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+    input:focus { outline: none; }
+    button { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    const FEATURES = [
+      { id: "companion", icon: "💜", label: "Companion", color: "#7C3AED", bg: "#F5F3FF", light: "#EDE9FE" },
+      { id: "health",    icon: "💊", label: "Health",    color: "#EA580C", bg: "#FFF7ED", light: "#FFEDD5" },
+      { id: "cognitive", icon: "🧠", label: "Mind",      color: "#0284C7", bg: "#F0F9FF", light: "#E0F2FE" },
+      { id: "safety",    icon: "🚨", label: "Safety",    color: "#DC2626", bg: "#FFF1F2", light: "#FFE4E6" },
+    ];
+
+    const INITIAL_MESSAGES = {
+      companion: [
+        { role: "ai", text: "Good morning, Margaret! 🌸 It's a lovely Tuesday. How did you sleep last night?" },
+        { role: "user", text: "Not too well, dear. My knee was bothering me." },
+        { role: "ai", text: "I'm sorry to hear that. Shall I remind Dr. Sharma about your knee on Thursday? Also, would you like to hear some of the stories you shared about your garden last spring? They always cheer you up. 🌿" },
+      ],
+      health: [
+        { role: "ai", text: "⏰ Good morning! Time for your 9 AM medications: Metformin (500mg) with breakfast, and Lisinopril (10mg). Do you have water nearby?" },
+        { role: "user", text: "Yes, I have them ready. Thank you." },
+        { role: "ai", text: "Wonderful! ✅ Both taken at 9:03 AM — logged. Your next dose is at 1 PM: Vitamin D with lunch. You've had 2 glasses of water today — try for 6 more before bedtime! 💧" },
+      ],
+      cognitive: [
+        { role: "ai", text: "🧩 Time for your morning brain workout! Can you name 5 capital cities in Europe? Take your time — no rush!" },
+        { role: "user", text: "London, Paris... Berlin, Rome, and... Madrid?" },
+        { role: "ai", text: "Excellent! 🎉 5 out of 5! Your memory is sharp today. Yesterday you got 4, so you're improving! Next: What year did the first Moon landing happen?" },
+      ],
+      safety: [
+        { role: "ai", text: "✅ All systems normal. Margaret is active and well. Last movement detected: kitchen (3 mins ago)." },
+        { role: "ai", text: "📍 Home location confirmed. Geofence active within 200m radius. Fall detector: armed." },
+        { role: "ai", text: "💡 Tip: Your daughter Sarah is nearby today. Say 'Call Sarah' anytime to connect." },
+      ],
+    };
+
+    const AI_RESPONSES = {
+      companion: [
+        "That sounds lovely! Tell me more — I love hearing your stories. 🌸",
+        "I understand, dear. Your daughter Sarah is coming Saturday — shall I help you prepare something special to share?",
+        "You've always been so thoughtful. Shall we listen to some Lata Mangeshkar songs while we chat? 🎵",
+        "What a beautiful memory. Would you like me to add that to your life story journal?",
+        "I'm always here for you, Margaret. You mean a lot to everyone around you. 💜",
+      ],
+      health: [
+        "Got it! I've noted that. Remember to take it with a full glass of water. Want a follow-up reminder? 💙",
+        "Your health data looks good today! Dr. Sharma will be pleased. Anything to add to your appointment notes?",
+        "✅ Logged. You're doing great with your routine today — keep it up!",
+        "I'll make sure to track that. Your consistency is what keeps you healthy! 🌟",
+        "Wonderful! Don't forget to stay hydrated — you're at 4 of 8 glasses today. 💧",
+      ],
+      cognitive: [
+        "Wonderful! 🎉 That's correct! Your recall is impressive. Ready for the next challenge?",
+        "Good try! The answer was 1969. No worries — let's try something different. What was the name of your first pet?",
+        "Excellent memory! 🧠 You've scored 85% accuracy today — your best this week!",
+        "That's a tricky one! Here's a hint: it starts with the letter 'A'. Take your time!",
+        "Great effort! Brain exercises like this help keep your mind sharp every day. 🌟",
+      ],
+      safety: [
+        "✅ Understood. Everything noted. Your safety profile has been updated.",
+        "I've alerted your emergency contact. Help is on the way. Stay calm — you're going to be fine. 💙",
+        "Location confirmed. All systems are monitoring and everything looks good right now.",
+        "No unusual activity detected. You're safe at home. Remember to press the SOS button anytime if needed.",
+        "Geofence is active. If you plan to go out, let me know so I can update your location settings!",
+      ],
+    };
+
+    const REMINDERS = [
+      { time: "9:00 AM",  label: "Metformin + Lisinopril",  icon: "💊", done: true,  color: "#EA580C" },
+      { time: "11:00 AM", label: "Gentle walk (15 min)",    icon: "🚶", done: true,  color: "#0D9488" },
+      { time: "1:00 PM",  label: "Vitamin D with lunch",    icon: "🌞", done: false, color: "#EA580C" },
+      { time: "3:00 PM",  label: "Brain games session",     icon: "🧩", done: false, color: "#0284C7" },
+      { time: "6:00 PM",  label: "Evening meditation",      icon: "🧘", done: false, color: "#7C3AED" },
+      { time: "8:30 PM",  label: "Aspirin before sleep",    icon: "💊", done: false, color: "#EA580C" },
+    ];
+
+    const VITALS = [
+      { label: "Heart Rate",  value: "72",    unit: "bpm",         status: "normal",  icon: "❤️" },
+      { label: "Steps Today", value: "2,340", unit: "steps",       status: "good",    icon: "👟" },
+      { label: "Water",       value: "4",     unit: "/ 8 glasses", status: "warning", icon: "💧" },
+      { label: "Sleep",       value: "6.5",   unit: "hours",       status: "warning", icon: "😴" },
+    ];
+
+    const STATUS_COLORS = { normal: "#0D9488", good: "#16A34A", warning: "#EA580C" };
+    const STATUS_BG     = { normal: "#F0FDFA", good: "#F0FDF4", warning: "#FFF7ED" };
+
+    function TypingDots({ color }) {
+      return (
+        <div style={{ display: "flex", gap: 5, padding: "4px 0" }}>
+          {[0,1,2].map(i => (
+            <div key={i} style={{
+              width: 8, height: 8, borderRadius: "50%",
+              background: color,
+              animation: "bounce 1.2s infinite",
+              animationDelay: `${i * 0.2}s`,
+            }} />
+          ))}
+        </div>
+      );
+    }
+
+    function ChatMessage({ msg, color }) {
+      const isUser = msg.role === "user";
+      return (
+        <div style={{
+          display: "flex",
+          justifyContent: isUser ? "flex-end" : "flex-start",
+          alignItems: "flex-end",
+          gap: 8,
+          animation: "fadeIn 0.3s ease",
+        }}>
+          {!isUser && (
+            <div style={{
+              width: 34, height: 34, borderRadius: "50%",
+              background: color,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: 15, flexShrink: 0,
+              boxShadow: `0 2px 8px ${color}44`,
+            }}>🤖</div>
+          )}
+          <div style={{
+            maxWidth: "78%",
+            background: isUser ? color : "white",
+            color: isUser ? "white" : "#1E293B",
+            borderRadius: isUser ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
+            padding: "10px 14px",
+            fontSize: 13.5,
+            lineHeight: 1.55,
+            boxShadow: isUser ? `0 4px 12px ${color}44` : "0 2px 8px rgba(0,0,0,0.08)",
+          }}>{msg.text}</div>
+        </div>
+      );
+    }
+
+    function ChatView({ feature, messages, typing, input, setInput, onSend }) {
+      const endRef = useRef(null);
+      useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, typing]);
+
+      return (
+        <>
+          <div style={{
+            flex: 1, padding: "16px", overflowY: "auto",
+            background: feature.bg,
+            display: "flex", flexDirection: "column", gap: 12,
+            minHeight: 300,
+          }}>
+            <div style={{ textAlign: "center", marginBottom: 4 }}>
+              <span style={{
+                background: feature.color, color: "white",
+                borderRadius: 20, padding: "3px 14px",
+                fontSize: 11, fontWeight: 700,
+              }}>
+                {feature.icon} {feature.label} Module
+              </span>
+            </div>
+
+            {messages.map((msg, i) => <ChatMessage key={i} msg={msg} color={feature.color} />)}
+
+            {typing && (
+              <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+                <div style={{
+                  width: 34, height: 34, borderRadius: "50%",
+                  background: feature.color,
+                  display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15,
+                }}>🤖</div>
+                <div style={{
+                  background: "white", borderRadius: "18px 18px 18px 4px",
+                  padding: "10px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
+                }}>
+                  <TypingDots color={feature.color} />
+                </div>
+              </div>
+            )}
+            <div ref={endRef} />
+          </div>
+
+          <div style={{
+            padding: "12px 14px", background: "white",
+            borderTop: "1px solid #E2E8F0",
+            display: "flex", gap: 10, alignItems: "center",
+          }}>
+            <input
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && onSend()}
+              placeholder={`Message ${feature.label} companion...`}
+              style={{
+                flex: 1, border: `1.5px solid ${feature.color}33`,
+                borderRadius: 22, padding: "10px 16px",
+                fontSize: 13, background: feature.bg, color: "#1E293B",
+              }}
+            />
+            <button onClick={onSend} style={{
+              width: 42, height: 42, borderRadius: "50%",
+              background: feature.color, border: "none",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: 16, color: "white", flexShrink: 0,
+              boxShadow: `0 4px 12px ${feature.color}55`,
+            }}>➤</button>
+          </div>
+        </>
+      );
+    }
+
+    function DashboardView() {
+      const [reminders, setReminders] = useState(REMINDERS);
+      const toggle = (i) => setReminders(prev => prev.map((r, idx) => idx === i ? { ...r, done: !r.done } : r));
+
+      return (
+        <div style={{ flex: 1, background: "#F8FAFC", overflowY: "auto", padding: 16 }}>
+
+          <p style={{ fontSize: 13, fontWeight: 700, color: "#1B2A4A", marginBottom: 10 }}>📊 Today's Vitals</p>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 18 }}>
+            {VITALS.map((v, i) => (
+              <div key={i} style={{
+                background: STATUS_BG[v.status], borderRadius: 14,
+                padding: "12px 14px",
+                boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
+                borderLeft: `4px solid ${STATUS_COLORS[v.status]}`,
+              }}>
+                <div style={{ fontSize: 22 }}>{v.icon}</div>
+                <div style={{ fontSize: 22, fontWeight: 800, color: "#1E293B", lineHeight: 1.2, marginTop: 4 }}>{v.value}</div>
+                <div style={{ fontSize: 10, color: "#94A3B8" }}>{v.unit}</div>
+                <div style={{ fontSize: 10, color: STATUS_COLORS[v.status], fontWeight: 700, marginTop: 3 }}>{v.label}</div>
+              </div>
+            ))}
+          </div>
+
+          <p style={{ fontSize: 13, fontWeight: 700, color: "#1B2A4A", marginBottom: 10 }}>⏰ Today's Schedule</p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 18 }}>
+            {reminders.map((r, i) => (
+              <div key={i} onClick={() => toggle(i)} style={{
+                background: "white", borderRadius: 12,
+                padding: "10px 14px",
+                display: "flex", alignItems: "center", gap: 12,
+                boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
+                opacity: r.done ? 0.6 : 1,
+                cursor: "pointer",
+                borderLeft: `3px solid ${r.done ? "#16A34A" : r.color}`,
+              }}>
+                <div style={{ fontSize: 20 }}>{r.icon}</div>
+                <div style={{ flex: 1 }}>
+                  <div style={{
+                    fontSize: 12.5, fontWeight: 600,
+                    color: r.done ? "#94A3B8" : "#1E293B",
+                    textDecoration: r.done ? "line-through" : "none",
+                  }}>{r.label}</div>
+                  <div style={{ fontSize: 11, color: r.color, fontWeight: 600 }}>{r.time}</div>
+                </div>
+                <div style={{
+                  width: 24, height: 24, borderRadius: "50%",
+                  background: r.done ? "#16A34A" : "#E2E8F0",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  fontSize: 13, color: "white", fontWeight: 700,
+                }}>{r.done ? "✓" : ""}</div>
+              </div>
+            ))}
+            <p style={{ fontSize: 10, color: "#94A3B8", textAlign: "center" }}>Tap any item to mark complete</p>
+          </div>
+
+          <p style={{ fontSize: 13, fontWeight: 700, color: "#1B2A4A", marginBottom: 10 }}>🛡️ Safety Status</p>
+          <div style={{ background: "white", borderRadius: 14, padding: 14, boxShadow: "0 2px 8px rgba(0,0,0,0.06)", marginBottom: 14 }}>
+            {[
+              { label: "Fall Detector",      status: "Active ✓",   ok: true },
+              { label: "Location",           status: "Home ✓",      ok: true },
+              { label: "Last Activity",      status: "3 mins ago",  ok: true },
+              { label: "Emergency Contacts", status: "2 Available", ok: true },
+            ].map((item, i, arr) => (
+              <div key={i} style={{
+                display: "flex", justifyContent: "space-between", alignItems: "center",
+                padding: "8px 0",
+                borderBottom: i < arr.length - 1 ? "1px solid #F1F5F9" : "none",
+              }}>
+                <span style={{ fontSize: 12.5, color: "#64748B" }}>{item.label}</span>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: item.ok ? "#16A34A" : "#DC2626" }}>{item.status}</span>
+              </div>
+            ))}
+          </div>
+
+          <button
+            onClick={() => alert("🚨 SOS Alert Sent!\n\nEmergency contacts have been notified.\nHelp is on the way. Stay calm.")}
+            style={{
+              width: "100%",
+              background: "linear-gradient(135deg, #DC2626, #B91C1C)",
+              border: "none", borderRadius: 14, padding: "14px",
+              color: "white", fontSize: 15, fontWeight: 700,
+              boxShadow: "0 6px 20px rgba(220,38,38,0.4)",
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+            }}>
+            🚨 SOS Emergency Alert
+          </button>
+        </div>
+      );
+    }
+
+    function App() {
+      const [activeTab, setActiveTab]     = useState("companion");
+      const [allMessages, setAllMessages] = useState({ ...INITIAL_MESSAGES });
+      const [input, setInput]             = useState("");
+      const [typing, setTyping]           = useState(false);
+      const [view, setView]               = useState("chat");
+      const [time, setTime]               = useState(new Date());
+
+      useEffect(() => {
+        const t = setInterval(() => setTime(new Date()), 1000);
+        return () => clearInterval(t);
+      }, []);
+
+      const feature  = FEATURES.find(f => f.id === activeTab);
+      const messages = allMessages[activeTab] || [];
+      const timeStr  = time.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+      const dateStr  = time.toLocaleDateString("en-IN", { weekday: "long", month: "long", day: "numeric" });
+
+      const switchTab = (id) => { setActiveTab(id); setView("chat"); setInput(""); };
+
+      const sendMessage = () => {
+        const text = input.trim();
+        if (!text) return;
+        setInput("");
+        setAllMessages(prev => ({ ...prev, [activeTab]: [...(prev[activeTab] || []), { role: "user", text }] }));
+        setTyping(true);
+        setTimeout(() => {
+          setTyping(false);
+          const opts  = AI_RESPONSES[activeTab];
+          const reply = opts[Math.floor(Math.random() * opts.length)];
+          setAllMessages(prev => ({ ...prev, [activeTab]: [...(prev[activeTab] || []), { role: "ai", text: reply }] }));
+        }, 1000 + Math.random() * 800);
+      };
+
+      return (
+        <div style={{
+          width: "100%", maxWidth: 430,
+          background: "#F8F4EF", borderRadius: 36,
+          boxShadow: "0 40px 80px rgba(0,0,0,0.5), 0 0 0 2px #334155",
+          overflow: "hidden",
+          display: "flex", flexDirection: "column",
+          minHeight: 740,
+        }}>
+
+          {/* Status bar */}
+          <div style={{ background: "#1B2A4A", padding: "10px 20px 6px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ color: "#94A3B8", fontSize: 12 }}>{timeStr}</span>
+            <div style={{ width: 80, height: 14, borderRadius: 7, background: "#0F172A", border: "1px solid #334155" }} />
+            <span style={{ color: "#94A3B8", fontSize: 12 }}>🔋 82%</span>
+          </div>
+
+          {/* Header */}
+          <div style={{ background: "#1B2A4A", padding: "12px 20px 16px", color: "white" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div>
+                <div style={{ fontSize: 10, color: "#5EEAD4", fontWeight: 700, letterSpacing: 2, marginBottom: 3 }}>AI COMPANION</div>
+                <div style={{ fontSize: 20, fontWeight: 700 }}>Hello, Margaret 👋</div>
+                <div style={{ fontSize: 11, color: "#94A3B8", marginTop: 3 }}>{dateStr}</div>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {["chat", "dashboard"].map(v => (
+                  <button key={v} onClick={() => setView(v)} style={{
+                    background: view === v ? "#0D9488" : "rgba(255,255,255,0.08)",
+                    border: `1px solid ${view === v ? "#0D9488" : "rgba(255,255,255,0.15)"}`,
+                    borderRadius: 20, padding: "4px 12px",
+                    fontSize: 11, color: "white", fontWeight: 600,
+                  }}>
+                    {v === "chat" ? "💬 Chat" : "📊 Dashboard"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Feature tabs */}
+          <div style={{ background: "#1B2A4A", padding: "0 14px 14px", display: "flex", gap: 8 }}>
+            {FEATURES.map(f => (
+              <button key={f.id} onClick={() => switchTab(f.id)} style={{
+                flex: 1, background: activeTab === f.id ? f.color : "rgba(255,255,255,0.07)",
+                border: "none", borderRadius: 12, padding: "8px 4px",
+                display: "flex", flexDirection: "column", alignItems: "center", gap: 3,
+                boxShadow: activeTab === f.id ? `0 4px 12px ${f.color}55` : "none",
+              }}>
+                <span style={{ fontSize: 18 }}>{f.icon}</span>
+                <span style={{ fontSize: 10, color: "white", fontWeight: 600 }}>{f.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Main content */}
+          {view === "chat"
+            ? <ChatView feature={feature} messages={messages} typing={typing} input={input} setInput={setInput} onSend={sendMessage} />
+            : <DashboardView />
+          }
+
+          {/* Footer */}
+          <div style={{ background: "#1B2A4A", padding: "10px 16px", display: "flex", justifyContent: "center", alignItems: "center", gap: 8 }}>
+            <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#0D9488" }} />
+            <span style={{ fontSize: 10, color: "#5EEAD4", fontWeight: 600, letterSpacing: 0.5 }}>
+              AI Companion for Elderly  •  AI for All Course
+            </span>
+            <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#0D9488" }} />
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
